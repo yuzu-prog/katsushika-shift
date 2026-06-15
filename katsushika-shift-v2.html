@@ -454,17 +454,21 @@ body{
 
 <!-- カレンダー -->
 <div id="pg-cal" class="pg">
-  <div class="mnav">
-    <button class="nbtn" onclick="chMon(-1)">‹</button>
-    <h2 id="mon-lbl"></h2>
-    <button class="nbtn" onclick="chMon(1)">›</button>
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+    <div class="mnav" style="margin-bottom:0;flex:1">
+      <button class="nbtn" onclick="chMon(-1)">‹</button>
+      <h2 id="mon-lbl"></h2>
+      <button class="nbtn" onclick="chMon(1)">›</button>
+    </div>
+    <button class="abtn a-assign" style="padding:9px 14px;border-radius:var(--rsm);white-space:nowrap;margin-left:12px" onclick="openAddCO()">＋ CO追加</button>
   </div>
-  <div class="cal" id="cal-grid"></div>
+  <div class="sec" style="padding:12px">
+    <div class="cal" id="cal-grid"></div>
+  </div>
   <div class="sec" id="day-det" style="display:none">
     <div class="sec-ttl" id="day-det-ttl"></div>
     <div id="day-det-body"></div>
   </div>
-  <button class="btn-p" onclick="openAddCO()">＋ チェックアウトを追加</button>
 </div>
 
 <!-- LINE -->
@@ -1156,9 +1160,11 @@ document.addEventListener('click',e=>{
 const DOW=['日','月','火','水','木','金','土'];
 function openAddCO(dateStr) {
   const sel = document.getElementById('addco-toko');
-  sel.innerHTML = D.tokoList.map(t=>`<option value="${t}">${t}</option>`).join('');
+  const tokoList = D.tokoList || ['SHOGUN','YUZUKI','HIKARI','CHOCO'];
+  sel.innerHTML = tokoList.map(t=>`<option value="${t}">${t}</option>`).join('');
   const today = new Date();
-  document.getElementById('addco-date').value = dateStr || `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
+  document.getElementById('addco-date').value = dateStr || fmtDate(today);
+  document.getElementById('addco-time').value = '11:00';
   openMod('mod-addco');
 }
 
@@ -1166,13 +1172,17 @@ function doAddCO() {
   const date = document.getElementById('addco-date').value;
   const toko = document.getElementById('addco-toko').value;
   const time = document.getElementById('addco-time').value;
-  if(!date||!toko){toast('日付と棟を入力してください');return;}
+  if(!date){toast('日付を入力してください');return;}
+  if(!toko){toast('棟を選択してください');return;}
+  if(!D.checkouts) D.checkouts = [];
   D.checkouts.push({
-    id:'co'+Date.now(), date, toko, time,
+    id:'co'+Date.now(), date, toko, time: time||'11:00',
     staff1:'', staff2:'', note:'', status:'unassigned', source:'manual'
   });
-  save(); renderHome(); renderCal();
+  save();
   closeMod('mod-addco');
+  renderHome();
+  renderCal();
   toast('COを追加しました ✓');
 }
 
