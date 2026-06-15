@@ -464,6 +464,7 @@ body{
     <div class="sec-ttl" id="day-det-ttl"></div>
     <div id="day-det-body"></div>
   </div>
+  <button class="btn-p" onclick="openAddCO()">＋ チェックアウトを追加</button>
 </div>
 
 <!-- LINE -->
@@ -530,6 +531,28 @@ body{
     <div class="sec-ttl">データ管理</div>
     <button class="btn-s" onclick="addDemoData()">📥 デモデータを追加</button>
     <button class="btn-s" style="margin-top:8px;color:var(--warn)" onclick="clearAll()">🗑 全データ削除</button>
+  </div>
+</div>
+
+<!-- モーダル: CO追加 -->
+<div class="ov" id="mod-addco">
+  <div class="modal">
+    <div class="mh"></div>
+    <div class="mttl">チェックアウトを追加</div>
+    <div class="fg">
+      <label class="fl">日付</label>
+      <input type="date" class="fi" id="addco-date">
+    </div>
+    <div class="fg">
+      <label class="fl">棟</label>
+      <select class="fs" id="addco-toko"></select>
+    </div>
+    <div class="fg">
+      <label class="fl">清掃開始時間</label>
+      <input type="time" class="fi" id="addco-time" value="11:00">
+    </div>
+    <button class="btn-p" onclick="doAddCO()">追加</button>
+    <button class="btn-s" onclick="closeMod('mod-addco')">キャンセル</button>
   </div>
 </div>
 
@@ -889,6 +912,8 @@ function showDay(ds){
       </div>
     </div>`;
   }).join('');
+  const addBtn = `<button class="btn-s" style="margin-top:12px" onclick="openAddCO('${ds}')">＋ この日にCOを追加</button>`;
+  document.getElementById('day-det-body').innerHTML += addBtn;
   det.style.display='block';
 }
 
@@ -1129,6 +1154,28 @@ document.addEventListener('click',e=>{
 // ユーティリティ
 // ============================================================
 const DOW=['日','月','火','水','木','金','土'];
+function openAddCO(dateStr) {
+  const sel = document.getElementById('addco-toko');
+  sel.innerHTML = D.tokoList.map(t=>`<option value="${t}">${t}</option>`).join('');
+  const today = new Date();
+  document.getElementById('addco-date').value = dateStr || `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
+  openMod('mod-addco');
+}
+
+function doAddCO() {
+  const date = document.getElementById('addco-date').value;
+  const toko = document.getElementById('addco-toko').value;
+  const time = document.getElementById('addco-time').value;
+  if(!date||!toko){toast('日付と棟を入力してください');return;}
+  D.checkouts.push({
+    id:'co'+Date.now(), date, toko, time,
+    staff1:'', staff2:'', note:'', status:'unassigned', source:'manual'
+  });
+  save(); renderHome(); renderCal();
+  closeMod('mod-addco');
+  toast('COを追加しました ✓');
+}
+
 function getAnsBadge(coId, staffId) {
   if (!staffId) return '';
   const a = D.staffAnswers?.[staffId]?.[coId];
