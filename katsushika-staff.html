@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>清掃シフト｜スタッフ</title>
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+  import { getDatabase, ref, set, get, onValue, update }
+    from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+  // ▼▼▼ 管理者アプリと同じfirebaseConfigを貼り付けてください ▼▼▼
+  const firebaseConfig = {
+    apiKey: "AIzaSyBWzCyR2J9VPFX3odq-cTkgXVZRINlSO64",
+    authDomain: "katsushika-shift.firebaseapp.com",
+    databaseURL: "https://katsushika-shift-default-rtdb.firebaseio.com",
+    projectId: "katsushika-shift",
+    storageBucket: "katsushika-shift.firebasestorage.app",
+    messagingSenderId: "965205207904",
+    appId: "1:965205207904:web:e881eb84423c24a0b30c05"
+  };
+  // ▲▲▲ ここまで ▲▲▲
+
+  let app, db, isReady = false;
+  try {
+    app = initializeApp(firebaseConfig);
+    db = getDatabase(app);
+    isReady = firebaseConfig.apiKey !== "YOUR_API_KEY";
+  } catch(e) {}
+  window._fb = { db, ref, set, get, onValue, update, isReady };
+</script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap');
+
+:root{
+  --bg:#F0EDE8;--surface:#FFF;--surface2:#F5F3EF;--surface3:#EAE7E2;
+  --ink:#18171A;--ink2:#928F8A;--ink3:#C4C1BC;
+  --accent:#1A5C40;--accent2:#2D7A57;--accent-lt:#E3F0EA;
+  --ok:#1A5C40;--ok-lt:#E3F0EA;
+  --ng:#C0392B;--ng-lt:#FAECEA;
+  --maybe:#C47D0E;--maybe-lt:#FDF4E3;
+  --radius:16px;--rsm:10px;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:'Noto Sans JP',-apple-system,'Hiragino Sans',sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;padding-bottom:40px;-webkit-font-smoothing:antialiased}
+
+/* ログイン */
+#login-screen{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px}
+.login-logo{font-size:52px;margin-bottom:10px;filter:drop-shadow(0 4px 12px rgba(0,0,0,.12))}
+.login-title{font-size:22px;font-weight:900;margin-bottom:4px;letter-spacing:-.02em}
+.login-sub{font-size:14px;color:var(--ink2);margin-bottom:32px;font-weight:500}
+.login-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;max-width:360px}
+.login-btn{
+  padding:16px 8px;background:var(--surface);
+  border:1.5px solid var(--surface3);border-radius:var(--radius);
+  font-size:15px;font-weight:700;cursor:pointer;text-align:center;
+  font-family:inherit;
+  box-shadow:0 2px 8px rgba(0,0,0,.06);
+  transition:all .15s;
+}
+.login-btn:active{background:var(--accent-lt);border-color:var(--accent);transform:scale(.97)}
+
+/* ヘッダー */
+.hdr{background:linear-gradient(135deg,#1A5C40 0%,#0F3D2A 100%);color:#fff;padding:18px 18px 14px;position:sticky;top:0;z-index:100;box-shadow:0 2px 16px rgba(0,0,0,.18)}
+.hdr-row{display:flex;justify-content:space-between;align-items:center}
+.hdr h1{font-size:17px;font-weight:900;letter-spacing:-.01em}
+.hdr-sub{font-size:11px;opacity:.65;margin-top:3px}
+.logout-btn{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.25);color:#fff;padding:7px 14px;border-radius:20px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit}
+
+/* タブ */
+.tabs{display:flex;background:var(--surface);border-bottom:1px solid var(--surface3);position:sticky;top:64px;z-index:99}
+.tab{flex:1;padding:12px 2px 10px;text-align:center;font-size:11px;font-weight:500;color:var(--ink2);cursor:pointer;border-bottom:2.5px solid transparent;letter-spacing:.02em}
+.tab.on{color:var(--accent);border-bottom-color:var(--accent);font-weight:700}
+.ti{font-size:18px;display:block;margin-bottom:3px}
+
+/* ページ */
+.pg{display:none;padding:16px}
+.pg.on{display:block}
+
+/* セクション */
+.sec{background:var(--surface);border-radius:var(--radius);padding:16px;margin-bottom:14px;box-shadow:0 2px 12px rgba(0,0,0,.07);border:1px solid rgba(0,0,0,.04)}
+.sec-ttl{font-size:10px;font-weight:700;color:var(--ink2);text-transform:uppercase;letter-spacing:.12em;margin-bottom:14px}
+
+/* 統計 */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.stat{background:var(--surface);border-radius:var(--radius);padding:14px 6px;text-align:center;box-shadow:0 2px 12px rgba(0,0,0,.07);border:1px solid rgba(0,0,0,.04);position:relative;overflow:hidden}
+.stat::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:var(--accent)}
+.stat-n{font-size:26px;font-weight:900;color:var(--accent);line-height:1;margin-bottom:4px}
+.stat-n.n-ok{color:var(--ok)}
+.stat-n.n-ng{color:var(--ng)}
+.stat-n.n-mb{color:var(--maybe)}
+.stat-l{font-size:10px;font-weight:700;color:var(--ink2);letter-spacing:.04em}
+
+/* バナー */
+.need-ans{background:var(--maybe-lt);border:1.5px solid rgba(196,125,14,.25);border-radius:var(--radius);padding:13px 16px;margin-bottom:14px;font-size:13px;font-weight:700;color:var(--maybe);display:flex;align-items:center;gap:8px}
+
+/* シフトカード */
+.shift-card{
+  border-radius:var(--rsm);padding:15px;margin-bottom:12px;
+  background:var(--surface);
+  border:1px solid var(--surface3);
+  box-shadow:0 1px 6px rgba(0,0,0,.05);
+}
+.shift-card.ans-ok{border-left:3px solid var(--ok);background:linear-gradient(to right,var(--ok-lt),#fff 40%)}
+.shift-card.ans-ng{border-left:3px solid var(--ng);background:linear-gradient(to right,var(--ng-lt),#fff 40%)}
+.shift-card.ans-mb{border-left:3px solid var(--maybe);background:linear-gradient(to right,var(--maybe-lt),#fff 40%)}
+.shift-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px}
+.shift-date{font-size:19px;font-weight:900;letter-spacing:-.02em}
+.shift-meta{font-size:12px;color:var(--ink2);margin-top:3px;font-weight:500}
+.ans-badge{font-size:11px;font-weight:700;padding:5px 11px;border-radius:20px;letter-spacing:.02em}
+.ab-ok{background:var(--ok);color:#fff}
+.ab-ng{background:var(--ng);color:#fff}
+.ab-mb{background:var(--maybe);color:#fff}
+.ab-none{background:var(--surface3);color:var(--ink2)}
+
+/* 3択ボタン */
+.ans-btns{display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px;margin-bottom:12px}
+.ans-btn{
+  padding:14px 4px;border-radius:var(--rsm);
+  border:1.5px solid var(--surface3);
+  font-size:22px;cursor:pointer;text-align:center;
+  background:var(--surface2);transition:all .15s;
+}
+.ans-btn:active{transform:scale(.93)}
+.ans-btn.sel-ok{background:var(--ok);border-color:var(--ok);box-shadow:0 3px 10px rgba(26,92,64,.3)}
+.ans-btn.sel-ng{background:var(--ng);border-color:var(--ng);box-shadow:0 3px 10px rgba(192,57,43,.3)}
+.ans-btn.sel-mb{background:var(--maybe);border-color:var(--maybe);box-shadow:0 3px 10px rgba(196,125,14,.3)}
+.ans-label{font-size:10px;font-weight:700;margin-top:3px;color:var(--ink2);letter-spacing:.02em}
+.ans-label.sl{color:#fff}
+
+/* コメント */
+.comment-area{
+  width:100%;padding:11px 13px;
+  border:1.5px solid var(--surface3);border-radius:var(--rsm);
+  font-size:13px;font-family:inherit;
+  background:var(--surface);color:var(--ink);resize:none;
+  transition:border-color .2s,box-shadow .2s;
+}
+.comment-area:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-lt)}
+.btn-save{
+  width:100%;padding:13px;
+  background:linear-gradient(135deg,var(--accent2),var(--accent));
+  color:#fff;border:none;border-radius:var(--rsm);
+  font-size:14px;font-weight:700;cursor:pointer;margin-top:10px;
+  font-family:inherit;letter-spacing:.02em;
+  box-shadow:0 4px 14px rgba(26,92,64,.25);
+  transition:transform .1s;
+}
+.btn-save:active{transform:scale(.98)}
+.saved-comment{font-size:12px;color:var(--ink2);margin-top:8px;font-style:italic;font-weight:500}
+
+/* 月ナビ */
+.mnav{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.mnav h2{font-size:19px;font-weight:900;letter-spacing:-.02em}
+.nbtn{background:var(--surface);border:1px solid var(--surface3);width:38px;height:38px;border-radius:50%;font-size:17px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.07)}
+
+/* トースト */
+.toast{position:fixed;bottom:32px;left:50%;transform:translateX(-50%);background:rgba(24,23,26,.92);color:#fff;padding:11px 22px;border-radius:22px;font-size:13px;font-weight:600;z-index:400;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap;box-shadow:0 4px 16px rgba(0,0,0,.2)}
+.toast.on{opacity:1}
+
+/* Firebase注意 */
+.fb-note{background:var(--maybe-lt);border:1.5px solid rgba(196,125,14,.25);border-radius:var(--radius);padding:14px 16px;margin-bottom:14px;font-size:12px;color:var(--ink);line-height:1.8;font-weight:500}
+</style>
+</head>
+<body>
+
+<!-- ログイン画面 -->
+<div id="login-screen">
+  <div class="login-logo">🧹</div>
+  <div class="login-title">清掃シフト｜葛飾</div>
+  <div class="login-sub">あなたの名前を選んでください</div>
+  <div class="login-grid" id="login-grid"></div>
+  <div id="fb-login-note" class="fb-note" style="margin-top:20px;max-width:360px;display:none">
+    ⚠️ Firebase未設定のため、データはこの端末のみに保存されます
+  </div>
+</div>
+
+<!-- メインアプリ -->
+<div id="main-app" style="display:none">
+  <div class="hdr">
+    <div class="hdr-row">
+      <div>
+        <h1 id="hdr-name">🧹 スタッフ名</h1>
+        <div class="hdr-sub" id="hdr-sub">読み込み中...</div>
+      </div>
+      <button class="logout-btn" onclick="logout()">名前変更</button>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab on" onclick="showPg('my')"><span class="ti">📋</span>自分のCO</div>
+    <div class="tab" onclick="showPg('history')"><span class="ti">📅</span>履歴</div>
+  </div>
+
+  <!-- 自分のCO -->
+  <div id="pg-my" class="pg on">
+    <div id="need-ans-banner" class="need-ans" style="display:none">
+      <span>⏰</span><span id="need-ans-txt"></span>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="stat-n n-ok" id="st-ok">0</div><div class="stat-l">⭕ 出勤</div></div>
+      <div class="stat"><div class="stat-n n-ng" id="st-ng">0</div><div class="stat-l">× 欠勤</div></div>
+      <div class="stat"><div class="stat-n n-mb" id="st-mb">0</div><div class="stat-l">△ 未定</div></div>
+    </div>
+    <div class="sec">
+      <div class="sec-ttl" id="my-list-ttl">今後のシフト</div>
+      <div id="my-list"></div>
+    </div>
+  </div>
+
+  <!-- 履歴 -->
+  <div id="pg-history" class="pg">
+    <div class="mnav">
+      <button class="nbtn" onclick="chMon(-1)">‹</button>
+      <h2 id="mon-lbl"></h2>
+      <button class="nbtn" onclick="chMon(1)">›</button>
+    </div>
+    <div class="sec">
+      <div id="history-list"></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const LS_KEY = 'katsushika_v3';
+const ME_KEY = 'katsushika_me';
+let D = null;
+let myId = localStorage.getItem(ME_KEY) || null;
+let calY, calM;
+
+// ============================================================
+// Firebase / データ読み込み
+// ============================================================
+function loadData() {
+  try { const d = localStorage.getItem(LS_KEY); return d ? JSON.parse(d) : null; } catch(e) { return null; }
+}
+function saveLocal() {
+  try { localStorage.setItem(LS_KEY, JSON.stringify(D)); } catch(e) {}
+}
+
+window.addEventListener('load', () => {
+  const now = new Date();
+  calY = now.getFullYear(); calM = now.getMonth();
+
+  const fb = window._fb;
+  if (fb && fb.isReady) {
+    fb.onValue(fb.ref(fb.db, 'katsushika'), snap => {
+      const val = snap.val();
+      if (val) { D = val; saveLocal(); }
+      else { D = loadData() || getDefault(); }
+      onDataReady();
+    });
+  } else {
+    D = loadData() || getDefault();
+    document.getElementById('fb-login-note').style.display = 'block';
+    onDataReady();
+  }
+});
+
+function getDefault() {
+  return {
+    tokoList: ['SHOGUN','YUZUKI','HIKARI','CHOCO'],
+    staffList: [
+      {id:'s1',name:'武田',tokoList:['SHOGUN','YUZUKI']},
+      {id:'s2',name:'金子',tokoList:['SHOGUN','YUZUKI']},
+      {id:'s3',name:'森川',tokoList:['SHOGUN','YUZUKI']},
+      {id:'s4',name:'坂口',tokoList:['SHOGUN','YUZUKI','CHOCO']},
+      {id:'s5',name:'伊藤',tokoList:['SHOGUN','YUZUKI']},
+      {id:'s6',name:'菅原',tokoList:['HIKARI','CHOCO']},
+      {id:'s7',name:'平野',tokoList:['SHOGUN','YUZUKI']},
+      {id:'s8',name:'タイミー',tokoList:['SHOGUN','YUZUKI','HIKARI','CHOCO']},
+      {id:'s9',name:'田中',tokoList:['HIKARI','CHOCO']},
+    ],
+    checkouts: [],
+    staffAnswers: {},
+    icalUrls: {}
+  };
+}
+
+function onDataReady() {
+  if (!D.staffAnswers) D.staffAnswers = {};
+  renderLogin();
+  if (myId) {
+    const me = D.staffList?.find(s => s.id === myId);
+    if (me) showMain(me);
+  }
+}
+
+// ============================================================
+// ログイン
+// ============================================================
+function renderLogin() {
+  const grid = document.getElementById('login-grid');
+  if (!D.staffList?.length) {
+    grid.innerHTML = '<div style="color:var(--ink2);font-size:13px;grid-column:span 2;text-align:center">スタッフが登録されていません<br>管理者アプリで登録してください</div>';
+    return;
+  }
+  grid.innerHTML = D.staffList.map(s =>
+    `<button class="login-btn" onclick="selectMe('${s.id}')">${s.name}</button>`
+  ).join('');
+}
+
+function selectMe(id) {
+  const me = D.staffList.find(s => s.id === id);
+  if (!me) return;
+  myId = id;
+  localStorage.setItem(ME_KEY, id);
+  showMain(me);
+}
+
+function showMain(me) {
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('main-app').style.display = 'block';
+  document.getElementById('hdr-name').textContent = `🧹 ${me.name}さん`;
+  document.getElementById('hdr-sub').textContent = `葛飾｜${me.tokoList?.join('・') || '全棟'}担当`;
+  renderMyList();
+}
+
+function logout() {
+  myId = null;
+  localStorage.removeItem(ME_KEY);
+  document.getElementById('login-screen').style.display = 'flex';
+  document.getElementById('main-app').style.display = 'none';
+}
+
+// ============================================================
+// 自分のCO一覧
+// ============================================================
+function renderMyList() {
+  if (!myId || !D) return;
+  const now = new Date(); now.setHours(0,0,0,0);
+
+  const myCOs = D.checkouts?.filter(co =>
+    (co.staff1 === myId || co.staff2 === myId) && new Date(co.date) >= now
+  ).sort((a,b) => a.date.localeCompare(b.date)) || [];
+
+  const answers = D.staffAnswers || {};
+  const myAns = answers[myId] || {};
+
+  const pending = myCOs.filter(co => !myAns[co.id]);
+  const okCnt = Object.values(myAns).filter(a => a.ans === 'ok').length;
+  const ngCnt = Object.values(myAns).filter(a => a.ans === 'ng').length;
+  const mbCnt = Object.values(myAns).filter(a => a.ans === 'mb').length;
+
+  document.getElementById('st-ok').textContent = okCnt;
+  document.getElementById('st-ng').textContent = ngCnt;
+  document.getElementById('st-mb').textContent = mbCnt;
+
+  const banner = document.getElementById('need-ans-banner');
+  if (pending.length > 0) {
+    banner.style.display = 'flex';
+    document.getElementById('need-ans-txt').textContent = `未回答のシフトが${pending.length}件あります`;
+  } else {
+    banner.style.display = 'none';
+  }
+
+  const list = document.getElementById('my-list');
+  document.getElementById('my-list-ttl').textContent = `今後のシフト（${myCOs.length}件）`;
+
+  if (!myCOs.length) {
+    list.innerHTML = '<div style="text-align:center;color:var(--ink2);padding:20px;font-size:14px">割り当てられたシフトはありません</div>';
+    return;
+  }
+
+  list.innerHTML = myCOs.map(co => {
+    const a = myAns[co.id];
+    const ans = a?.ans || null;
+    const comment = a?.comment || '';
+    const partner = co.staff1 === myId ? D.staffList?.find(s => s.id === co.staff2) : D.staffList?.find(s => s.id === co.staff1);
+    const cardCls = ans === 'ok' ? 'ans-ok' : ans === 'ng' ? 'ans-ng' : ans === 'mb' ? 'ans-mb' : '';
+    const badgeCls = ans === 'ok' ? 'ab-ok' : ans === 'ng' ? 'ab-ng' : ans === 'mb' ? 'ab-mb' : 'ab-none';
+    const badgeTxt = ans === 'ok' ? '⭕ 出勤OK' : ans === 'ng' ? '× 出勤不可' : ans === 'mb' ? '△ 未定' : '未回答';
+
+    return `<div class="shift-card ${cardCls}" id="card-${co.id}">
+      <div class="shift-top">
+        <div>
+          <div class="shift-date">${fmtJP(new Date(co.date))}</div>
+          <div class="shift-meta">🏠 ${co.toko}　⏰ ${co.time||'11:00'}〜</div>
+          ${partner ? `<div class="shift-meta">👥 ペア: ${partner.name}</div>` : ''}
+        </div>
+        <span class="ans-badge ${badgeCls}">${badgeTxt}</span>
+      </div>
+
+      <div class="ans-btns">
+        <button class="ans-btn ${ans==='ok'?'sel-ok':''}" onclick="answer('${co.id}','ok')">
+          ⭕<div class="ans-label ${ans==='ok'?'sl':''}">出勤OK</div>
+        </button>
+        <button class="ans-btn ${ans==='ng'?'sel-ng':''}" onclick="answer('${co.id}','ng')">
+          ❌<div class="ans-label ${ans==='ng'?'sl':''}">出勤不可</div>
+        </button>
+        <button class="ans-btn ${ans==='mb'?'sel-mb':''}" onclick="answer('${co.id}','mb')">
+          🔺<div class="ans-label ${ans==='mb'?'sl':''}">未定</div>
+        </button>
+      </div>
+
+      <textarea class="comment-area" id="cmt-${co.id}" rows="2"
+        placeholder="コメント（遅刻・早退・確認事項など）">${comment}</textarea>
+      <button class="btn-save" onclick="saveAnswer('${co.id}')">回答を送信</button>
+      ${ans ? `<div class="saved-comment">最終回答: ${badgeTxt}${comment?' 「'+comment+'」':''}</div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+// ============================================================
+// 回答
+// ============================================================
+let pendingAns = {};
+
+function answer(coId, ans) {
+  pendingAns[coId] = ans;
+  // カード内ボタンの見た目だけ即時更新
+  const card = document.getElementById('card-'+coId);
+  if (!card) return;
+  const btns = card.querySelectorAll('.ans-btn');
+  const clsMap = {ok:'sel-ok',ng:'sel-ng',mb:'sel-mb'};
+  btns.forEach((b,i) => {
+    const keys=['ok','ng','mb'];
+    b.className = 'ans-btn ' + (ans===keys[i] ? clsMap[ans] : '');
+    b.querySelector('.ans-label').className = 'ans-label ' + (ans===keys[i]?'sl':'');
+  });
+}
+
+function saveAnswer(coId) {
+  const ans = pendingAns[coId] || D.staffAnswers?.[myId]?.[coId]?.ans;
+  if (!ans) { toast('⭕❌🔺 のいずれかを選んでください'); return; }
+  const comment = document.getElementById('cmt-'+coId)?.value || '';
+
+  if (!D.staffAnswers) D.staffAnswers = {};
+  if (!D.staffAnswers[myId]) D.staffAnswers[myId] = {};
+  D.staffAnswers[myId][coId] = { ans, comment, updatedAt: new Date().toISOString() };
+
+  saveLocal();
+  // Firebase保存
+  const fb = window._fb;
+  if (fb && fb.isReady) {
+    const path = `katsushika/staffAnswers/${myId}/${coId}`;
+    fb.set(fb.ref(fb.db, path), D.staffAnswers[myId][coId])
+      .then(() => toast('✅ 回答を送信しました'))
+      .catch(() => toast('✅ 保存しました（オフライン）'));
+  } else {
+    toast('✅ 保存しました');
+  }
+  renderMyList();
+}
+
+// ============================================================
+// 履歴
+// ============================================================
+function showPg(id) {
+  document.querySelectorAll('.pg').forEach(p => p.classList.remove('on'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('on'));
+  document.getElementById('pg-'+id).classList.add('on');
+  const order = ['my','history'];
+  document.querySelectorAll('.tab')[order.indexOf(id)]?.classList.add('on');
+  if (id === 'history') renderHistory();
+}
+
+function renderHistory() {
+  document.getElementById('mon-lbl').textContent = `${calY}年${calM+1}月`;
+  const myCOs = D.checkouts?.filter(co => {
+    const d = new Date(co.date);
+    return (co.staff1 === myId || co.staff2 === myId) &&
+      d.getFullYear() === calY && d.getMonth() === calM;
+  }).sort((a,b) => a.date.localeCompare(b.date)) || [];
+
+  const myAns = D.staffAnswers?.[myId] || {};
+  const list = document.getElementById('history-list');
+
+  if (!myCOs.length) {
+    list.innerHTML = '<div style="text-align:center;color:var(--ink2);padding:20px">この月のシフトはありません</div>';
+    return;
+  }
+
+  const DOW = ['日','月','火','水','木','金','土'];
+  list.innerHTML = myCOs.map(co => {
+    const a = myAns[co.id];
+    const ans = a?.ans;
+    const badgeTxt = ans === 'ok' ? '⭕' : ans === 'ng' ? '❌' : ans === 'mb' ? '🔺' : '未回答';
+    const badgeCls = ans === 'ok' ? 'ab-ok' : ans === 'ng' ? 'ab-ng' : ans === 'mb' ? 'ab-mb' : 'ab-none';
+    const d = new Date(co.date);
+    return `<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--surface2)">
+      <div>
+        <div style="font-weight:700">${calM+1}/${d.getDate()}(${DOW[d.getDay()]})</div>
+        <div style="font-size:12px;color:var(--ink2)">${co.toko} ${co.time||'11:00'}〜</div>
+        ${a?.comment?`<div style="font-size:11px;color:var(--ink2);font-style:italic">${a.comment}</div>`:''}
+      </div>
+      <span class="ans-badge ${badgeCls}">${badgeTxt}</span>
+    </div>`;
+  }).join('');
+}
+
+function chMon(d) {
+  calM += d;
+  if (calM < 0) { calM = 11; calY--; }
+  if (calM > 11) { calM = 0; calY++; }
+  renderHistory();
+}
+
+// ============================================================
+// ユーティリティ
+// ============================================================
+const DOW = ['日','月','火','水','木','金','土'];
+function fmtJP(d) { return `${d.getMonth()+1}月${d.getDate()}日(${DOW[d.getDay()]})`; }
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('on');
+  setTimeout(() => t.classList.remove('on'), 2400);
+}
+</script>
+</body>
+</html>
